@@ -1,0 +1,229 @@
+*** lib/main.dart	2025-08-16
+--- lib/main.dart	2025-08-16
+***************
+*** 114,123 ****
+   class _RinkTabState extends State<RinkTab> {
+     // Persisted keys
+     static const _kMetaOpponent = 'meta_opponent';
+     static const _kMetaTime = 'meta_time';
+     static const _kMetaPeriod = 'meta_period';
+     static const _kSaMap = 'sa_map_json';
+     static const _kGaMap = 'ga_map_json';
+     static const _kScoreUs = 'score_us';
+     static const _kScoreOpp = 'score_opp';
+  
+     final _opponentCtrl = TextEditingController();
+     final _gameTimeCtrl = TextEditingController();
+--- 114,126 ----
+   class _RinkTabState extends State<RinkTab> {
+     // Persisted keys
+     static const _kMetaOpponent = 'meta_opponent';
+     static const _kMetaTime = 'meta_time';
+     static const _kMetaPeriod = 'meta_period';
+     static const _kSaMap = 'sa_map_json';
+     static const _kGaMap = 'ga_map_json';
+     static const _kScoreUs = 'score_us';
+     static const _kScoreOpp = 'score_opp';
++ 
++   // Heatmap toggle (overlay off by default)
++   bool _showHeatmap = false;
+  
+     final _opponentCtrl = TextEditingController();
+     final _gameTimeCtrl = TextEditingController();
+***************
+*** 129,141 ****
+     final Map<int, List<ShotPoint>> _shotsByPeriod = {1: [], 2: [], 3: [], 4: []};
+  
+     // SA/GA per period (persisted)
+     final Map<int, int> _sa = {1: 0, 2: 0, 3: 0, 4: 0};
+     final Map<int, int> _ga = {1: 0, 2: 0, 3: 0, 4: 0};
+  
+     // Scoreboard
+     int _scoreUs = 0;
+     int _scoreOpp = 0;
+  
+     // Per-game, per-player skater stats accumulator (by jersey number)
+     final Map<String, _SkaterBox> _skaters = {};
+  
+--- 132,151 ----
+     final Map<int, List<ShotPoint>> _shotsByPeriod = {1: [], 2: [], 3: [], 4: []};
+  
+     // SA/GA per period (persisted)
+     final Map<int, int> _sa = {1: 0, 2: 0, 3: 0, 4: 0};
+     final Map<int, int> _ga = {1: 0, 2: 0, 3: 0, 4: 0};
+  
+     // Scoreboard
+     int _scoreUs = 0;
+     int _scoreOpp = 0;
+  
+     // Per-game, per-player skater stats accumulator (by jersey number)
+     final Map<String, _SkaterBox> _skaters = {};
++ 
++   // Convenience: all shots across periods (used by full-screen heatmap)
++   List<ShotPoint> get _allShots => [
++     ...(_shotsByPeriod[1] ?? const []),
++     ...(_shotsByPeriod[2] ?? const []),
++     ...(_shotsByPeriod[3] ?? const []),
++     ...(_shotsByPeriod[4] ?? const []),
++   ];
+***************
+*** 405,418 ****
+         // Scoreboard + controls
+         Padding(
+           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+           child: Wrap(
+             spacing: 12,
+             runSpacing: 10,
+             crossAxisAlignment: WrapCrossAlignment.center,
+             children: [
+               // Scoreboard
+               Container(
+                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                 decoration: BoxDecoration(
+                   border: Border.all(color: const Color(0xFFE0E0E0)),
+                   borderRadius: BorderRadius.circular(12),
+                 ),
+--- 415,429 ----
+         // Scoreboard + controls
+         Padding(
+           padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+           child: Wrap(
+             spacing: 12,
+             runSpacing: 10,
+             crossAxisAlignment: WrapCrossAlignment.center,
+             children: [
++             // Heatmap toggle + full screen
++             Row(mainAxisSize: MainAxisSize.min, children: [
++               const Text('Heatmap', style: TextStyle(fontWeight: FontWeight.w600)),
++               const SizedBox(width: 6),
++               Switch.adaptive(value: _showHeatmap, onChanged: (v) => setState(() => _showHeatmap = v)),
++               const SizedBox(width: 8),
++               OutlinedButton.icon(onPressed: _openHeatmapFullScreen, icon: const Icon(Icons.fullscreen), label: const Text('Heatmap Full Screen')),
++             ]),
+               // Scoreboard
+               Container(
+                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                 decoration: BoxDecoration(
+                   border: Border.all(color: const Color(0xFFE0E0E0)),
+                   borderRadius: BorderRadius.circular(12),
+                 ),
+***************
+*** 606,619 ****
+                 return SizedBox(
+                   width: maxWidth,
+                   child: AspectRatio(
+                     aspectRatio: 200 / 85,
+                     child: GestureDetector(
+                       onTapDown: (d) => _onTapRink(d.localPosition, Size(maxWidth, maxWidth * 85 / 200)),
+!                      child: CustomPaint(painter: FullRinkPainter(_currentShots)),
+                     ),
+                   ),
+                 );
+               },
+             ),
+           ),
+         ),
+--- 617,637 ----
+                 return SizedBox(
+                   width: maxWidth,
+                   child: AspectRatio(
+                     aspectRatio: 200 / 85,
+                     child: GestureDetector(
+                       onTapDown: (d) => _onTapRink(d.localPosition, Size(maxWidth, maxWidth * 85 / 200)),
+!                      child: Stack(
+!                        fit: StackFit.expand,
+!                        children: [
+!                          // Base rink + normal shot dots
+!                          CustomPaint(painter: FullRinkPainter(_currentShots)),
+!                          // Optional heatmap overlay on top
+!                          if (_showHeatmap)
+!                            CustomPaint(painter: HeatmapPainter(_currentShots)),
+!                        ],
+!                      ),
+                     ),
+                   ),
+                 );
+               },
+             ),
+           ),
+         ),
+***************
+*** 641,646 ****
+     );
+   }
+ }
+--- 659,705 ----
+     );
+   }
++ 
++   void _openHeatmapFullScreen() {
++     Navigator.of(context).push(MaterialPageRoute(builder: (_) {
++       return HeatmapScreen(shots: _allShots);
++     }));
++   }
+ }
+ 
++ /* =======================
++    HEATMAP OVERLAY PAINTER & SCREEN
++    ======================= */
++ 
++ // Simple heatmap painter: draws soft translucent circles where shots occurred.
++ class HeatmapPainter extends CustomPainter {
++   HeatmapPainter(this.shots);
++   final List<ShotPoint> shots;
++ 
++   @override
++   void paint(Canvas canvas, Size size) {
++     // Draw each shot as a blurred-ish translucent circle.
++     // Our shots: red-ish; Opponent shots: purple-ish.
++     for (final s in shots) {
++       final cx = s.x * size.width;
++       final cy = s.y * size.height;
++       final base = Paint()
++         ..color = (s.forUs ? Colors.red : Colors.deepPurple).withOpacity(0.16)
++         ..style = PaintingStyle.fill;
++       // Several concentric circles for a soft falloff
++       for (double r = 36; r >= 12; r -= 6) {
++         base.color = base.color.withOpacity(r == 36 ? 0.08 : (r == 30 ? 0.10 : (r == 24 ? 0.12 : 0.16)));
++         canvas.drawCircle(Offset(cx, cy), r, base);
++       }
++     }
++   }
++ 
++   @override
++   bool shouldRepaint(covariant HeatmapPainter oldDelegate) => oldDelegate.shots != shots;
++ }
++ 
++ class HeatmapScreen extends StatelessWidget {
++   const HeatmapScreen({super.key, required this.shots});
++   final List<ShotPoint> shots;
++ 
++   @override
++   Widget build(BuildContext context) {
++     return Scaffold(
++       appBar: AppBar(title: const Text('Shot Heatmap')),
++       body: Center(
++         child: LayoutBuilder(
++           builder: (context, c) {
++             final maxWidth = math.min(c.maxWidth, 1200.0);
++             return SizedBox(
++               width: maxWidth,
++               child: AspectRatio(
++                 aspectRatio: 200 / 85,
++                 child: Stack(
++                   fit: StackFit.expand,
++                   children: [
++                     // Base rink lines only (pass empty shots so no dots)
++                     const CustomPaint(painter: FullRinkPainter(const [])),
++                     // Full-map heat overlay
++                     CustomPaint(painter: HeatmapPainter(shots)),
++                   ],
++                 ),
++               ),
++             );
++           },
++         ),
++       ),
++     );
++   }
++ }

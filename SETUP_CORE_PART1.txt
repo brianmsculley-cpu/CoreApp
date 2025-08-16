@@ -1,0 +1,7 @@
+Core App Files - Full Version
+Includes all source code, minimal asset filtering.
+
+To run:
+1) flutter pub get
+2) flutter run -d chrome (or on your device)
+3) Configure Firebase with provided setup docs.

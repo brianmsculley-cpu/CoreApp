@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1004515908773",
+    "project_id": "hockey-stats-app-e6e2a",
+    "storage_bucket": "hockey-stats-app-e6e2a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1004515908773:android:44c4cd6cb3d91f0ed8c14c",
+        "android_client_info": {
+          "package_name": "com.example.hockeystats"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCVYCWAbZA7FhCljue6Fs0XpDk8cz0CtZs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
